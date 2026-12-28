@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user channel subscription, Instagram sync settings, and push notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subscribedYouTube": { "type": "boolean", "description": "Whether the user marked themselves subscribed to @selvasbytecode." },
+        "instagramConnected": { "type": "boolean", "description": "Whether an Instagram handle is linked for cross-posting." },
+        "instagramHandle": { "type": "string", "description": "Linked Instagram username without @ prefix." },
+        "igAutoReel": { "type": "boolean", "description": "Prepare Reels cross-post reminders on publish." },
+        "igAutoStory": { "type": "boolean", "description": "Prepare Story countdown alerts for upcoming events." },
+        "igDefaultHashtags": { "type": "string", "description": "Default hashtag block appended to Instagram captions." },
+        "notifyNewVideos": { "type": "boolean", "description": "Local push alert preference for new video drops." },
+        "notifyAutoPost": { "type": "boolean", "description": "Local push alert preference for scheduled video uploads." },
+        "notifyEbooks": { "type": "boolean", "description": "Local push alert preference for e-book downloads." },
+        "notifyEvents": { "type": "boolean", "description": "Local push alert preference for upcoming live events." },
+        "notifyInstagram": { "type": "boolean", "description": "Local push alert preference for Instagram share reminders." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "subscribedYouTube",
+        "instagramConnected",
+        "instagramHandle",
+        "igAutoReel",
+        "igAutoStory",
+        "igDefaultHashtags",
+        "notifyNewVideos",
+        "notifyAutoPost",
+        "notifyEbooks",
+        "notifyEvents",
+        "notifyInstagram",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoPost": {
+      "title": "VideoPost",
+      "description": "Scheduled or drafted YouTube video post for @selvasbytecode auto-post studio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Video title." },
+        "description": { "type": "string", "description": "Video description and summary." },
+        "category": {
+          "type": "string",
+          "enum": ["PYTHON_TAMIL", "DATA_STRUCTURES", "SHORTS", "WEB_DEV", "TECH_UPDATE"],
+          "description": "Content category."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "SCHEDULED", "PUBLISHED"],
+          "description": "Publishing workflow state."
+        },
+        "scheduledAtMillis": { "type": "integer", "description": "Scheduled publish epoch milliseconds." },
+        "tags": { "type": "array", "description": "Bounded list of up to 10 tags." },
+        "crosspostInstagram": { "type": "boolean", "description": "Flag to prepare Instagram cross-post reminder." },
+        "notifySubscribers": { "type": "boolean", "description": "Flag to send local publish notification." },
+        "thumbnailKey": { "type": "string", "enum": ["banner", "python", "algo"], "description": "Visual thumbnail preset." },
+        "youtubeUrl": { "type": "string", "description": "Optional published YouTube video URL." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "description",
+        "category",
+        "status",
+        "scheduledAtMillis",
+        "tags",
+        "crosspostInstagram",
+        "notifySubscribers",
+        "thumbnailKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChannelEvent": {
+      "title": "ChannelEvent",
+      "description": "Upcoming livestream, workshop, premiere, or Q&A event created by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Event title." },
+        "description": { "type": "string", "description": "Event details." },
+        "eventType": {
+          "type": "string",
+          "enum": ["LIVE_STREAM", "WORKSHOP", "PREMIERE", "Q_AND_A"],
+          "description": "Event format."
+        },
+        "eventTimeMillis": { "type": "integer", "description": "Scheduled event epoch milliseconds." },
+        "locationOrLink": { "type": "string", "description": "YouTube live URL or venue note." },
+        "reminderEnabled": { "type": "boolean", "description": "Whether local notification reminder is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "description",
+        "eventType",
+        "eventTimeMillis",
+        "locationOrLink",
+        "reminderEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EbookDownload": {
+      "title": "EbookDownload",
+      "description": "Tracks user e-book PDF downloads and read counts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "ebookKey": { "type": "string", "description": "Stable identifier of the bundled e-book." },
+        "title": { "type": "string", "description": "E-book title." },
+        "downloadCount": { "type": "integer", "description": "Total number of downloads." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId",
+        "ebookKey",
+        "title",
+        "downloadCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User preferences, YouTube subscribe bookmark, Instagram link, and push alert toggles."
+    },
+    "/users/{userId}/video_posts/{postId}": {
+      "schema": { "$ref": "#/entities/VideoPost" },
+      "description": "Per-user scheduled YouTube video posts and drafts."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ChannelEvent" },
+      "description": "Per-user upcoming channel events and live reminders."
+    },
+    "/users/{userId}/ebook_downloads/{ebookId}": {
+      "schema": { "$ref": "#/entities/EbookDownload" },
+      "description": "Per-user downloaded coding e-book history."
+    }
+  }
+}

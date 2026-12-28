@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Selva\'s ByteCode</string>
+    <string name="channel_handle">&#64;selvasbytecode</string>
+    <string name="channel_display_name">Selva\'s Byte Code</string>
+    <string name="channel_url">https://www.youtube.com/@selvasbytecode</string>
+    <string name="channel_subscribe_url">https://www.youtube.com/@selvasbytecode?sub_confirmation=1</string>
+    <string name="channel_studio_url">https://studio.youtube.com</string>
+    <string name="channel_tagline">Code smarter. Ship faster. Python &amp; ByteCode in Tamil.</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_ebooks">E-Books</string>
+    <string name="nav_events">Events</string>
+    <string name="nav_connect">Connect</string>
+
+    <string name="action_sign_in_google">Continue with Google</string>
+    <string name="action_subscribe_youtube">Subscribe on YouTube</string>
+    <string name="action_subscribed">Subscribed</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_download_pdf">Download PDF</string>
+    <string name="action_open_pdf">Open PDF</string>
+    <string name="action_add_event">Add Event</string>
+    <string name="action_schedule_post">Schedule Video</string>
+    <string name="action_send_test_notification">Send Test Notification</string>
+
+    <string name="notification_channel_name">Selva\'s ByteCode Alerts</string>
+    <string name="notification_channel_desc">Video schedule reminders, live events, e-book downloads, and channel updates.</string>
+</resources>

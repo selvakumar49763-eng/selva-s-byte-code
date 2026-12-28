@@ -1,0 +1,6 @@
+{
+  "name": "Selva's ByteCode",
+  "description": "Creator hub for YouTube @selvasbytecode with video auto-post scheduling, downloadable coding e-books, direct subscribe, upcoming events, Instagram sync, and push notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

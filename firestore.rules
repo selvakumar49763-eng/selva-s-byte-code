@@ -1,0 +1,197 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.subscribedYouTube is bool &&
+        data.instagramConnected is bool &&
+        data.instagramHandle is string && data.instagramHandle.size() <= 40 &&
+        data.igAutoReel is bool &&
+        data.igAutoStory is bool &&
+        data.igDefaultHashtags is string && data.igDefaultHashtags.size() <= 200 &&
+        data.notifyNewVideos is bool &&
+        data.notifyAutoPost is bool &&
+        data.notifyEbooks is bool &&
+        data.notifyEvents is bool &&
+        data.notifyInstagram is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoPost(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.category in ['PYTHON_TAMIL', 'DATA_STRUCTURES', 'SHORTS', 'WEB_DEV', 'TECH_UPDATE'] &&
+        data.status in ['DRAFT', 'SCHEDULED', 'PUBLISHED'] &&
+        data.scheduledAtMillis is int && data.scheduledAtMillis >= 0 &&
+        data.tags is list && data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+        data.crosspostInstagram is bool &&
+        data.notifySubscribers is bool &&
+        data.thumbnailKey in ['banner', 'python', 'algo'] &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChannelEvent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 600 &&
+        data.eventType in ['LIVE_STREAM', 'WORKSHOP', 'PREMIERE', 'Q_AND_A'] &&
+        data.eventTimeMillis is int && data.eventTimeMillis >= 0 &&
+        data.locationOrLink is string && data.locationOrLink.size() <= 300 &&
+        data.reminderEnabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEbookDownload(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.ebookKey is string && data.ebookKey.size() >= 1 && data.ebookKey.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.downloadCount is int && data.downloadCount >= 1 && data.downloadCount <= 10000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId) && docId == 'settings';
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(docId) && docId == 'settings' &&
+        incoming().keys().hasAll([
+          'userId', 'subscribedYouTube', 'instagramConnected', 'instagramHandle',
+          'igAutoReel', 'igAutoStory', 'igDefaultHashtags',
+          'notifyNewVideos', 'notifyAutoPost', 'notifyEbooks', 'notifyEvents', 'notifyInstagram',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'subscribedYouTube', 'instagramConnected', 'instagramHandle',
+          'igAutoReel', 'igAutoStory', 'igDefaultHashtags',
+          'notifyNewVideos', 'notifyAutoPost', 'notifyEbooks', 'notifyEvents', 'notifyInstagram',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserSettings(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(docId) && docId == 'settings' &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'subscribedYouTube', 'instagramConnected', 'instagramHandle',
+          'igAutoReel', 'igAutoStory', 'igDefaultHashtags',
+          'notifyNewVideos', 'notifyAutoPost', 'notifyEbooks', 'notifyEvents', 'notifyInstagram',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(docId) && docId == 'settings';
+    }
+
+    match /users/{userId}/video_posts/{postId} {
+      allow get: if isOwner(userId) && isValidId(postId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(postId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'description', 'category', 'status', 'scheduledAtMillis',
+          'tags', 'crosspostInstagram', 'notifySubscribers', 'thumbnailKey',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'description', 'category', 'status', 'scheduledAtMillis',
+          'tags', 'crosspostInstagram', 'notifySubscribers', 'thumbnailKey', 'youtubeUrl',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidVideoPost(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(postId) &&
+        isValidVideoPost(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'status', 'scheduledAtMillis',
+          'tags', 'crosspostInstagram', 'notifySubscribers', 'thumbnailKey', 'youtubeUrl',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(postId);
+    }
+
+    match /users/{userId}/events/{eventId} {
+      allow get: if isOwner(userId) && isValidId(eventId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(eventId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'description', 'eventType', 'eventTimeMillis',
+          'locationOrLink', 'reminderEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'description', 'eventType', 'eventTimeMillis',
+          'locationOrLink', 'reminderEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidChannelEvent(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(eventId) &&
+        isValidChannelEvent(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'eventType', 'eventTimeMillis',
+          'locationOrLink', 'reminderEnabled', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(eventId);
+    }
+
+    match /users/{userId}/ebook_downloads/{ebookId} {
+      allow get: if isOwner(userId) && isValidId(ebookId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(ebookId) &&
+        incoming().keys().hasAll([
+          'userId', 'ebookKey', 'title', 'downloadCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'ebookKey', 'title', 'downloadCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidEbookDownload(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(ebookId) &&
+        isValidEbookDownload(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().ebookKey == existing().ebookKey &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'downloadCount', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(ebookId);
+    }
+  }
+}
