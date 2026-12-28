@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,7 +49,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -83,11 +88,13 @@ fun ConnectScreen(
     onShowMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val settings = (settingsState as? UiState.Success)?.data ?: UserSettings()
 
     var igHandleInput by remember(settings.instagramHandle) { mutableStateOf(settings.instagramHandle) }
     var igTagsInput by remember(settings.igDefaultHashtags) { mutableStateOf(settings.igDefaultHashtags) }
     var hasNotifPerm by remember { mutableStateOf(NotificationHelper.hasPermission(context)) }
+    var isExportingApk by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -442,6 +449,133 @@ fun ConnectScreen(
                             Icon(Icons.Rounded.Settings, null, tint = SlateMuted, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("System", color = IceWhite)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Share App & APK File Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = ElevatedCard,
+                border = BorderStroke(1.dp, OutlineSubtle),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .background(EmeraldOk.copy(alpha = 0.16f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Android,
+                                contentDescription = null,
+                                tint = EmeraldOk,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Share App & APK", style = MaterialTheme.typography.titleLarge, color = IceWhite)
+                            Text(
+                                text = "Send the APK file or live demo link",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SlateMuted,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            if (isExportingApk) return@Button
+                            isExportingApk = true
+                            scope.launch {
+                                val res = ExternalLinks.shareAppApk(context)
+                                isExportingApk = false
+                                res.onFailure {
+                                    onShowMessage("Could not share APK: ${it.localizedMessage ?: "error"}")
+                                }
+                            }
+                        },
+                        enabled = !isExportingApk,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmeraldOk,
+                            contentColor = ObsidianBg,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("share_apk_button"),
+                    ) {
+                        if (isExportingApk) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = ObsidianBg,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Preparing APK...", fontWeight = FontWeight.Bold)
+                        } else {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Share APK File", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (isExportingApk) return@OutlinedButton
+                                isExportingApk = true
+                                scope.launch {
+                                    val res = ExternalLinks.saveApkToDownloads(context)
+                                    isExportingApk = false
+                                    res.onSuccess { path ->
+                                        onShowMessage("APK saved to $path")
+                                    }.onFailure {
+                                        onShowMessage("Could not save APK: ${it.localizedMessage ?: "error"}")
+                                    }
+                                }
+                            },
+                            enabled = !isExportingApk,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, EmeraldOk.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("save_apk_button"),
+                        ) {
+                            Icon(Icons.Rounded.Download, null, tint = EmeraldOk, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save APK", color = IceWhite)
+                        }
+
+                        OutlinedButton(
+                            onClick = { ExternalLinks.shareDemoLink(context) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, ByteCyan.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("share_demo_link_button"),
+                        ) {
+                            Icon(Icons.Rounded.Link, null, tint = ByteCyan, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Share Link", color = IceWhite)
                         }
                     }
                 }

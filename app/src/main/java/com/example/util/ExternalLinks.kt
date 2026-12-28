@@ -1,12 +1,22 @@
 package com.example.util
 
+import android.content.ContentValues
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.CalendarContract
+import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -17,6 +27,8 @@ object ExternalLinks {
     const val YOUTUBE_VIDEOS = "https://www.youtube.com/@selvasbytecode/videos"
     const val YOUTUBE_SHORTS = "https://www.youtube.com/@selvasbytecode/shorts"
     const val YOUTUBE_STUDIO = "https://studio.youtube.com"
+    const val APP_DEMO_URL = "https://ais-pre-icttleggkizp7mchg4xvlu-1059351033946.asia-east1.run.app"
+    private const val SHARED_APK_NAME = "SelvasByteCode.apk"
 
     fun openUrl(context: Context, url: String, preferredPackage: String? = null): Boolean {
         val uri = Uri.parse(url)
@@ -150,6 +162,90 @@ object ExternalLinks {
             } catch (_: Exception) {
                 // Ignore if device lacks settings handler
             }
+        }
+    }
+
+    fun shareDemoLink(context: Context) {
+        val message = "Check out the Selva's ByteCode app!\n\nLive Demo: $APP_DEMO_URL\nYouTube: $YOUTUBE_CHANNEL"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Selva's ByteCode App")
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Share App Link"))
+        } catch (_: Exception) {
+            // No share target available
+        }
+    }
+
+    suspend fun shareAppApk(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val sourcePath = context.applicationInfo.sourceDir
+                ?: return@withContext Result.failure(IllegalStateException("APK source not found."))
+            val sourceFile = File(sourcePath)
+            val cacheDir = File(context.cacheDir, "apks").apply { mkdirs() }
+            val targetApk = File(cacheDir, SHARED_APK_NAME)
+            FileInputStream(sourceFile).use { input ->
+                FileOutputStream(targetApk).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                targetApk,
+            )
+            withContext(Dispatchers.Main) {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/vnd.android.package-archive"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Selva's ByteCode APK")
+                    putExtra(Intent.EXTRA_TEXT, "Install Selva's ByteCode — YouTube: $YOUTUBE_CHANNEL")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share APK File"))
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveApkToDownloads(context: Context): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val sourcePath = context.applicationInfo.sourceDir
+                ?: return@withContext Result.failure(IllegalStateException("APK source not found."))
+            val sourceFile = File(sourcePath)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, SHARED_APK_NAME)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_DOWNLOADS}/SelvasByteCode",
+                    )
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return@withContext Result.failure(IllegalStateException("Could not create Downloads entry."))
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(sourceFile).use { input -> input.copyTo(out) }
+                } ?: return@withContext Result.failure(IllegalStateException("Could not write APK file."))
+                Result.success("Downloads/SelvasByteCode/$SHARED_APK_NAME")
+            } else {
+                val dir = File(
+                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                    "SelvasByteCode",
+                ).apply { mkdirs() }
+                val dest = File(dir, SHARED_APK_NAME)
+                FileInputStream(sourceFile).use { input ->
+                    FileOutputStream(dest).use { output -> input.copyTo(output) }
+                }
+                Result.success("Downloads/SelvasByteCode/$SHARED_APK_NAME")
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }

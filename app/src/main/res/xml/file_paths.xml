@@ -2,4 +2,5 @@
 <paths>
     <external-files-path name="ebooks" path="Documents/" />
     <cache-path name="shared_ebooks" path="ebooks/" />
+    <cache-path name="shared_apks" path="apks/" />
 </paths>
